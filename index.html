@@ -236,6 +236,38 @@ body.playing .langbtn.sndbtn{visibility:visible}
 .multi{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--ink-soft);font-size:14px}
 .multi span[lang=ar]{font-family:'Noto Kufi Arabic',sans-serif}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}.rotate .ph{animation:none}}
+/* big-screen leaderboard: the game opened with #scores on the event screen */
+body.bigmode{padding:0;overflow:hidden}
+body.bigmode .wrap{display:none}
+.big{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;gap:2vh;padding:4vh 5vw 3vh;background:radial-gradient(120% 90% at 75% 20%,#1B3F6B 0%,#0E2238 60%,#0A1A2E 100%)}
+.bigtop{display:flex;justify-content:space-between;align-items:flex-start;gap:3vw}
+.big h1{font-size:clamp(28px,5.2vh,64px)}
+.bignote{margin:.6vh 0 0;color:var(--ink-soft);font-size:clamp(14px,2.1vh,26px)}
+.bigtag{font-size:calc(clamp(13px,2.2vh,26px) * var(--pxs));padding:.8vh 1.2vw;white-space:nowrap}
+.bigmain{flex:1;min-height:0;display:flex;gap:4vw;align-items:flex-start}
+.bigtab{max-width:none;flex:1;font-size:clamp(18px,3.1vh,42px);line-height:1.35}
+.bigtab th{font-size:calc(clamp(12px,1.9vh,22px) * var(--pxs));padding:1vh 1.2vw}
+.bigtab td{padding:1.05vh 1.2vw}
+.bigtab td.rk{font-family:var(--f-pixel);color:var(--teal70);width:4.5em;white-space:nowrap}
+.bigtab tr.top1 td{color:var(--sun);font-weight:700}
+.bigtab tr.top2 td,.bigtab tr.top3 td{font-weight:600}
+.bigtab .mv{font-size:.55em;color:var(--teal70);margin-inline-start:.4em;vertical-align:middle}
+.bigtab .sample{font-size:.45em;vertical-align:middle}
+.bigtab td.load{font-size:.7em;color:var(--ink-soft)}
+.bigtab tr.fresh td{animation:bigFlash 3s ease-out}
+@keyframes bigFlash{0%,25%{background:rgba(242,200,82,.28)}100%{background:transparent}}
+.bigqr{flex:none;width:clamp(160px,26vh,300px);display:flex;flex-direction:column;align-items:center;gap:1.2vh;text-align:center}
+.bigqr svg{width:100%;height:auto;display:block;border-radius:6px}
+.bigqr b{font-family:var(--f-pixel);font-weight:400;font-size:calc(clamp(13px,2.2vh,26px) * var(--pxs));color:var(--sun);letter-spacing:.04em}
+.bigqr span{color:var(--ink-soft);font-size:clamp(12px,1.7vh,20px)}
+.bigfoot{display:flex;justify-content:space-between;align-items:center;gap:2vw;color:var(--ink-soft);font-size:clamp(12px,1.8vh,20px)}
+.bigfoot i{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:var(--navy70);margin-inline-end:.6em}
+.bigfoot i.ok{background:#4CC38A;animation:bigPulse 2s ease-in-out infinite}
+.bigfoot i.err{background:var(--coral)}
+@keyframes bigPulse{50%{opacity:.35}}
+.bigbtns{display:flex;gap:2vw;align-items:center}
+.bigbtns a.linkbtn{color:var(--ink-soft)}
+@media (prefers-reduced-motion:reduce){.bigtab tr.fresh td,.bigfoot i.ok{animation:none}}
 </style>
 </head>
 <body>
@@ -1967,7 +1999,47 @@ function loop(now){acc+=Math.min(100,now-last);last=now;
   if(!$('screen').hidden){if(state==='cine'&&CIN)drawCinema();else if(state==='intro')drawIntro();else if(S){drawLevel();if(state==='tip'&&TIP)drawSpot();}}
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
-(function(){let k=null;try{k=localStorage.getItem('icdq-lang');}catch(e){}
+/* ---------- big-screen leaderboard: open the game with #scores on the event screen. Top 10, refreshed every 30 s,
+   with a QR code to the game. It only reads the board (the same flow as the Leaderboard screen) and never saves anything. ---------- */
+Object.assign(STR.en,{bigTitle:'Live leaderboard',bigScan:'Scan to play',bigUpd:'Updated {t}',bigNext:'next update in {s} s',bigLoad:'Updating…',bigErr:"Can't reach the leaderboard. Trying again in {s} s.",bigFull:'Full screen',bigBack:'Back to the game'});
+Object.assign(STR.fr,{bigTitle:'Classement en direct',bigScan:'Scannez pour jouer',bigUpd:'Mis à jour à {t}',bigNext:'prochaine mise à jour dans {s} s',bigLoad:'Mise à jour…',bigErr:'Classement injoignable. Nouvel essai dans {s} s.',bigFull:'Plein écran',bigBack:'Retour au jeu'});
+Object.assign(STR.ar,{bigTitle:'لوحة الصدارة مباشرة',bigScan:'امسح الرمز للعب',bigUpd:'آخر تحديث {t}',bigNext:'التحديث التالي بعد {s} ث',bigLoad:'جارٍ التحديث…',bigErr:'تعذّر الوصول إلى لوحة الصدارة. إعادة المحاولة بعد {s} ث.',bigFull:'ملء الشاشة',bigBack:'العودة إلى اللعبة'});
+Object.assign(STR.ru,{bigTitle:'Таблица лидеров онлайн',bigScan:'Сканируйте, чтобы играть',bigUpd:'Обновлено в {t}',bigNext:'следующее обновление через {s} с',bigLoad:'Обновление…',bigErr:'Нет связи с таблицей лидеров. Повтор через {s} с.',bigFull:'Во весь экран',bigBack:'Вернуться к игре'});
+const BIG=/^#scores?$/i.test(location.hash),BIG_EVERY=30,BIGQR={"n": 37, "d": "M4 4h7v1h-7zM12 4h1v1h-1zM14 4h1v1h-1zM16 4h2v1h-2zM21 4h3v1h-3zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h6v1h-6zM20 5h1v1h-1zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h3v1h-3zM17 6h2v1h-2zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h3v1h-3zM19 7h1v1h-1zM21 7h1v1h-1zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h3v1h-3zM17 8h4v1h-4zM23 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h4v1h-4zM18 9h1v1h-1zM20 9h1v1h-1zM23 9h2v1h-2zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM12 11h2v1h-2zM15 11h1v1h-1zM17 11h3v1h-3zM21 11h2v1h-2zM4 12h1v1h-1zM6 12h2v1h-2zM9 12h3v1h-3zM13 12h6v1h-6zM21 12h4v1h-4zM26 12h1v1h-1zM29 12h1v1h-1zM31 12h2v1h-2zM4 13h4v1h-4zM11 13h1v1h-1zM13 13h1v1h-1zM16 13h1v1h-1zM20 13h9v1h-9zM32 13h1v1h-1zM7 14h1v1h-1zM9 14h2v1h-2zM12 14h4v1h-4zM18 14h1v1h-1zM20 14h1v1h-1zM22 14h1v1h-1zM24 14h3v1h-3zM30 14h2v1h-2zM6 15h1v1h-1zM12 15h2v1h-2zM17 15h2v1h-2zM22 15h2v1h-2zM25 15h2v1h-2zM32 15h1v1h-1zM5 16h1v1h-1zM7 16h2v1h-2zM10 16h1v1h-1zM16 16h1v1h-1zM19 16h5v1h-5zM29 16h2v1h-2zM4 17h2v1h-2zM8 17h2v1h-2zM12 17h4v1h-4zM17 17h1v1h-1zM19 17h2v1h-2zM23 17h1v1h-1zM26 17h1v1h-1zM30 17h3v1h-3zM7 18h1v1h-1zM9 18h3v1h-3zM13 18h3v1h-3zM18 18h1v1h-1zM20 18h4v1h-4zM25 18h1v1h-1zM27 18h1v1h-1zM30 18h3v1h-3zM4 19h1v1h-1zM8 19h1v1h-1zM12 19h1v1h-1zM14 19h4v1h-4zM19 19h2v1h-2zM24 19h1v1h-1zM26 19h3v1h-3zM31 19h1v1h-1zM4 20h4v1h-4zM10 20h6v1h-6zM20 20h1v1h-1zM22 20h1v1h-1zM25 20h1v1h-1zM28 20h2v1h-2zM31 20h1v1h-1zM5 21h1v1h-1zM8 21h2v1h-2zM13 21h1v1h-1zM16 21h2v1h-2zM19 21h1v1h-1zM21 21h1v1h-1zM24 21h2v1h-2zM27 21h1v1h-1zM29 21h3v1h-3zM4 22h1v1h-1zM7 22h4v1h-4zM16 22h1v1h-1zM19 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM27 22h1v1h-1zM30 22h1v1h-1zM6 23h2v1h-2zM11 23h1v1h-1zM13 23h2v1h-2zM19 23h4v1h-4zM24 23h2v1h-2zM28 23h1v1h-1zM30 23h1v1h-1zM5 24h1v1h-1zM7 24h1v1h-1zM10 24h2v1h-2zM15 24h1v1h-1zM17 24h1v1h-1zM19 24h4v1h-4zM24 24h7v1h-7zM12 25h1v1h-1zM14 25h1v1h-1zM17 25h2v1h-2zM20 25h1v1h-1zM22 25h1v1h-1zM24 25h1v1h-1zM28 25h5v1h-5zM4 26h7v1h-7zM12 26h4v1h-4zM17 26h1v1h-1zM20 26h1v1h-1zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h2v1h-2zM31 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM14 27h3v1h-3zM22 27h1v1h-1zM24 27h1v1h-1zM28 27h2v1h-2zM31 27h2v1h-2zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM14 28h2v1h-2zM18 28h2v1h-2zM21 28h1v1h-1zM24 28h5v1h-5zM30 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h4v1h-4zM18 29h4v1h-4zM23 29h1v1h-1zM27 29h3v1h-3zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM12 30h3v1h-3zM20 30h1v1h-1zM22 30h1v1h-1zM27 30h1v1h-1zM30 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM17 31h2v1h-2zM20 31h1v1h-1zM22 31h1v1h-1zM24 31h1v1h-1zM26 31h1v1h-1zM29 31h1v1h-1zM31 31h1v1h-1zM4 32h7v1h-7zM12 32h3v1h-3zM16 32h2v1h-2zM20 32h1v1h-1zM22 32h3v1h-3zM26 32h3v1h-3zM31 32h1v1h-1z"};
+addEventListener('hashchange',()=>{if(BIG!==/^#scores?$/i.test(location.hash))location.reload();});
+let bigLast=null,bigLeft=BIG_EVERY,bigBusy=false,bigAt=null,bigErr=false;
+function openBig(){
+  let k=null;try{k=localStorage.getItem('icdq-lang');}catch(e){}
+  setLang(k&&STR[k]?k:'en');
+  document.body.classList.add('bigmode');document.title=t('bigTitle')+' · ICDventure';
+  const n=BIGQR.n,sec=document.createElement('section');sec.id='big';sec.className='big';
+  sec.innerHTML='<div class="bigtop"><div><h1 dir="ltr">ICD<span>venture</span></h1><p class="bignote">'+esc(t(LIVE?'noteLive':'noteDemo'))+'</p></div><span class="tag bigtag">'+esc(t('bigTitle'))+'</span></div>'
+    +'<div class="bigmain"><table class="bigtab"><thead><tr><th>#</th><th>'+esc(t('thHero'))+'</th><th>'+esc(t('thLook'))+'</th><th class="n">'+esc(t('thScore'))+'</th></tr></thead><tbody id="bigBody"></tbody></table>'
+    +'<aside class="bigqr"><svg viewBox="0 0 '+n+' '+n+'" role="img" aria-label="QR code: jouamou.github.io/icdventure"><rect width="'+n+'" height="'+n+'" fill="#fff"/><path fill="#0E2238" d="'+BIGQR.d+'"/></svg><b>'+esc(t('bigScan'))+'</b><span dir="ltr">jouamou.github.io/icdventure</span></aside></div>'
+    +'<div class="bigfoot"><span><i id="bigDot"></i><span id="bigStat" aria-live="polite"></span></span><span class="bigbtns"><button class="linkbtn" id="bigFull" type="button">'+esc(t('bigFull'))+'</button><a class="linkbtn" href="./">'+esc(t('bigBack'))+'</a></span></div>';
+  document.body.append(sec);
+  $('bigFull').addEventListener('click',()=>{try{const r=document.documentElement.requestFullscreen();r&&r.catch(()=>{});}catch(e){}});
+  document.addEventListener('fullscreenchange',()=>{$('bigFull').hidden=!!document.fullscreenElement;});
+  /* keep the event screen awake while the board is up */
+  const wake=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}};
+  wake();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake();});
+  boardMsg('bigBody',t('rankLoading'));track('leaderboard_screen');
+  bigRefresh();setInterval(()=>{if(bigBusy)return;if(--bigLeft<=0)bigRefresh();else bigStatus();},1000);}
+async function bigRefresh(){bigBusy=true;$('bigStat').textContent=t('bigLoad');
+  try{bigRender(await loadBoard(true));bigAt=new Date();bigErr=false;}catch(e){bigErr=true;}
+  $('bigDot').className=bigErr?'err':'ok';bigLeft=BIG_EVERY;bigBusy=false;bigStatus();}
+function bigStatus(){
+  if(bigErr||!bigAt){$('bigStat').textContent=t('bigErr',{s:bigLeft});return;}
+  const tm=N(bigAt.toLocaleTimeString(lang==='ar'?'ar-EG-u-nu-latn':lang==='en'?'en-GB':lang,{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  $('bigStat').textContent=t('bigUpd',{t:tm})+'  ·  '+t('bigNext',{s:bigLeft});}
+/* rows that are new or changed since the last refresh flash gold; a hero who climbed gets a small arrow */
+function bigRender(rows){
+  if(!rows||!rows.length){boardMsg('bigBody',t('rankEmpty'));bigLast={};return;}
+  const was=bigLast;bigLast={};
+  $('bigBody').innerHTML=rows.map((r,i)=>{const k=nkey(r.name),p=was&&was[k];bigLast[k]={rank:i,score:r.score};
+    const fresh=!!was&&(!p||p.score!==r.score),up=!!p&&p.rank>i;
+    return '<tr class="'+(i<3?'top'+(i+1):'')+(fresh?' fresh':'')+'"><td class="rk">'+N(i+1)+(up?'<span class="mv" aria-hidden="true">▲</span>':'')+'</td><td><bdi>'+esc(r.name)+'</bdi>'+(r.sample?'<span class="sample">'+esc(t('sample'))+'</span>':'')+'</td><td>'+esc(L().looks[r.hero]||'')+'</td><td class="n">'+fmt(r.score)+'</td></tr>';}).join('');}
+if(BIG)openBig();else (function(){let k=null;try{k=localStorage.getItem('icdq-lang');}catch(e){}
   if(k&&STR[k]){setLang(k);(!ME&&!proSeen())?startPrologue():show('select');}else{const n=(navigator.language||'en').slice(0,2);setLang(STR[n]?n:'en');show('lang');}})();
 </script>
 </body>
